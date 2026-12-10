@@ -12,12 +12,15 @@ Directory contract under /recordings (shared with the recorder and the agent):
                                (the agent deletes each once it is on every platform)
   pool/<session>-NN.mp4 + .json  that session's best moments, kept only until the
                                weekly best-of is built, so raw sessions can go
+  shelf/story/<mission>/       lossless story footage until the mission is passed
+  shelf/freeroam/              lossless free roam until there is a video's worth
   state/cut-<session>.done     marker: this session's moments have been cut
   state/week-<YYYY-Www>.done   marker: that week's long-form best-of is built
 
-Moment JSON (the agent asks Gemini for exactly this):
-  {"category": "story" | "freeroam" | "mixed",
-   "moments": [{"start": "MM:SS" or "H:MM:SS", "end": "...",
+Part JSON (the agent asks Gemini for exactly this):
+  {"segments": [{"start": "MM:SS", "end": "...", "kind": "story" | "freeroam" | "dead",
+                 "mission": "...", "outcome": "passed" | "failed" | ""}],
+   "moments": [{"start": "MM:SS" or "H:MM:SS", "end": "...", "peak": "...",
                 "type": "chase|crash|stunt|funny|firefight|mission|cutscene|other",
                 "mode": "story" | "freeroam",
                 "score": 1-10, "title": "...",
@@ -28,6 +31,6 @@ as soon as it has been cut, proxies with it, and the weekly pool once used.
 
 Policy rules baked in (see README): spoiler moments never become shorts or titles;
 moments flagged graphic_open never open a video (YouTube pays no ads on graphic
-violence in the first 7 seconds); story episodes keep cutscenes inside gameplay,
-never cutscene-only compilations (Rockstar removes those).
+violence in the first 7 seconds); a short is never a cutscene on its own (Rockstar
+removes isolated cinematics). Full mission videos keep everything.
 """

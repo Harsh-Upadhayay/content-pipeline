@@ -16,8 +16,10 @@ PS5 ──Broadcast (RTMP)──▶ content-capture ──▶ /recordings/incomi
                                                  ▼
   content-agent 01:00 + 04:00: Claude → browser "social" → gemini.google.com → moments JSON
                                                  ▼
-        content-cutter: shorts (9:16) · story episodes · free-roam compilations
-                        · weekly best-of · raw session deleted
+        content-cutter: shorts (9:16) · weekly best-of pool · story and free roam
+                        onto the shelf · raw session deleted
+                        shelf → one full video per story mission once it is passed
+                        (across broadcasts), full free-roam videos (~1 h parts)
                                                  ▼
   content-agent 18:00: Claude → browser "social" → YouTube Studio, TikTok, Instagram
                         → each video deleted once it is on every platform
@@ -28,13 +30,16 @@ PS5 ──Broadcast (RTMP)──▶ content-capture ──▶ /recordings/incomi
 | Piece | File | What it does |
 |---|---|---|
 | Fake Twitch | `capture/`, `deploy/capture.yaml`, `deploy/config/dnsmasq.conf` | dnsmasq answers Twitch ingest names with worker-3's IP; nginx-rtmp records each broadcast. hostPorts 53 and 1935 on `k3s-worker-3` only. |
-| Cutter | `cutter/`, `deploy/cutter-cronjob.yaml` | Remux, 55-min 720p proxies for Gemini, then cuts from the moment lists. Deletes each raw session once cut. |
+| Cutter | `cutter/`, `deploy/cutter-cronjob.yaml` | Remux, 55-min 720p proxies for Gemini, then cuts from Gemini's timeline and moments. Deletes each raw session once cut and shelved. |
 | Agent | `agent/`, `deploy/agent.yaml` | Claude Code on a schedule, driving a browser from the `browsers` app over MCP. |
 
 ## Storage: nothing kept longer than needed
 
 - Raw session: until it has been analysed and cut, normally the next night.
 - Proxies for Gemini: deleted with the raw session.
+- Shelf (`/recordings/shelf`): lossless story footage of a mission not yet passed,
+  and free roam until there are 10 minutes of it. A mission still unfinished
+  after 14 days goes out as it is, marked unfinished.
 - Weekly pool: the best ~12 moments of each session as small clips, deleted once
   that week's best-of is built (Wednesday of the following week).
 - Finished videos: deleted after they are posted to every platform; the ledger
@@ -68,7 +73,15 @@ Expected peak is about 20 GB; the volume is 50Gi.
 ## Daily use
 
 Press Broadcast (Twitch) when you start playing, stop it when you're done. Mix
-story and free roam freely; Gemini labels each moment.
+story and free roam freely. Gemini maps every broadcast into story (by mission,
+with passed and failed), free roam and dead time (menus, loading, the map):
+
+- **Story:** one full video per mission, cutscenes and all, joined across
+  broadcasts in order. Failed attempts are left out; the video is made when the
+  mission-passed screen shows up.
+- **Free roam:** everything you actually played, minus dead time, in videos of
+  up to an hour.
+- **Shorts:** the best single moments, from 6 s before the peak.
 
 If posts stop, read `/recordings/state/attention.txt`: the agent writes there when
 a site wants a sign-in, a CAPTCHA or a verification, then waits. Fix it in the
@@ -86,9 +99,12 @@ a site wants a sign-in, a CAPTCHA or a verification, then waits. Fix it in the
 - **Claude Pro usage.** Browser driving is token-heavy. If runs hit the limit,
   lower the per-run caps in `agent/prompts/post.md` and `agent/prompts/analyze.md`.
 - **Content rules** are applied in the cutter: spoiler moments never become
-  shorts or titles, a graphic moment never opens a video (YouTube pays no ads on
-  graphic violence in the first 7 seconds), and story episodes keep cutscenes
-  inside gameplay (Rockstar removes cutscene-only compilations).
+  shorts or titles, a graphic moment never opens a short, and a short is never
+  a cutscene on its own (Rockstar removes isolated cinematics). Full mission
+  videos keep everything, twists and the ending included, by choice; Rockstar's
+  policy allows removing videos that show the ending or a big reveal.
+- **Gemini's labels can be wrong.** A misnamed mission ends up as two videos; a
+  missed mission-passed screen holds a mission for 14 days.
 
 ## Code
 
@@ -96,7 +112,8 @@ a site wants a sign-in, a CAPTCHA or a verification, then waits. Fix it in the
 capture/     image: dnsmasq + nginx-rtmp, and nginx.conf (the recorder)
 cutter/      image: ffmpeg + the `cutter` Python package
   src/cutter/  config, media (ffmpeg), ingest (remux, proxies), moments,
-               compose (shorts, story, free roam, pool), longform, __main__
+               timeline (Gemini's segments), compose (shorts, pool),
+               shelf (full story and free-roam videos), longform, __main__
   tests/       unit tests, plus an end-to-end run on a synthetic broadcast
 agent/       image: Claude Code + run.sh (the scheduler) + prompts/
 deploy/      kustomize manifests Argo CD syncs

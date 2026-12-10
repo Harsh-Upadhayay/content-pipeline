@@ -11,7 +11,10 @@ in this step.
    the problem may be fixed by now.
 
 2. For each such part:
-   a. Open https://gemini.google.com/app in a new tab and start a new chat.
+   a. First look for an answer an earlier run missed: open Gemini's recent
+      chats in the sidebar. If one has this part's file (<session>-part-NN.mp4)
+      and a finished JSON answer, use that answer (step d) and skip b and c.
+      Otherwise open https://gemini.google.com/app in a new tab and start a new chat.
    b. Stage the file in the browser's file drop:
       curl -sS -T /recordings/proxy/<session>/part-NN.mp4 {{FILES}}/<session>-part-NN.mp4
       It answers with {"path": "/uploads/..."}. Upload that path with the
@@ -21,7 +24,10 @@ in this step.
       sent: within a minute your message must appear in the conversation and
       Gemini must start answering. If the clip and prompt are still sitting in
       the input box, look for a dialog that is holding them back (see step 3).
-   d. Copy Gemini's JSON answer. If it is not valid JSON, ask once:
+   d. Wait for Gemini to finish. Analysing a long video can take 30 minutes or
+      more: keep checking every minute or two (use the browser wait tool) for
+      up to 45 minutes before you give up on a part, and while it is still
+      thinking, do not resend or reload. Then copy Gemini's JSON answer. If it is not valid JSON, ask once:
       "Reply with only the JSON object, nothing else." If it still isn't, skip
       this part and note it in /recordings/state/agent-log.txt.
    e. Save it to /recordings/moments/<session>/part-NN.json.
@@ -38,19 +44,29 @@ in this step.
 Prompt to send to Gemini:
 
 ```
-This is {{GAME}} gameplay recorded on a console, part of a longer session. Find every
-moment worth clipping for YouTube, TikTok and Instagram. Return ONLY a JSON
-object, no prose, in this shape:
-{"category": "story" | "freeroam" | "mixed",
- "moments": [{"start": "MM:SS", "end": "MM:SS",
+This is {{GAME}} gameplay recorded on a console, part of a longer session. I play
+story missions and free roam in any order. Map the WHOLE video, then pick the
+best moments. Return ONLY a JSON object, no prose, in this shape:
+{"segments": [{"start": "MM:SS", "end": "MM:SS",
+   "kind": "story" | "freeroam" | "dead",
+   "mission": the mission's name exactly as the game shows it, for story only,
+   "outcome": "passed" if this segment shows the mission-passed screen,
+              "failed" if it shows a mission-failed or retry screen, else ""}],
+ "moments": [{"start": "MM:SS", "end": "MM:SS", "peak": "MM:SS",
    "type": "chase|crash|stunt|funny|firefight|mission|cutscene|other",
-   "mode": "story" if this is a story mission or its cutscenes, else "freeroam",
+   "mode": "story" | "freeroam",
    "score": 1-10 for how watchable it is on its own,
    "title": "short punchy title, max 60 characters, no spoilers",
    "spoiler": true if it reveals a major story twist, a character's fate or the ending,
    "graphic_open": true if the first 7 seconds show graphic violence or gore}]}
-Rules: timestamps are relative to this video. Moments are 8 to 120 seconds.
-Include the full run of each story mission as consecutive "mission"/"cutscene"
-moments so it can be stitched into an episode. Skip menus, loading screens,
-map screens and idle driving.
+Rules for segments: together they cover the video from start to end with no
+gaps, in order. "story" is a story mission in progress, its cutscenes included.
+"freeroam" is everything else I actually play. "dead" is menus, pause screens,
+loading screens, the map, long idle stretches and anything else nobody would
+watch. Missions started in earlier videos: {{MISSIONS}}. If one of these
+continues here, use exactly that name.
+Rules for moments: timestamps are relative to this video. Moments are 8 to 120
+seconds. "peak" is the single best instant (the crash, the jump, the punchline);
+"start" is at most a few seconds before the action builds, never on a black,
+loading or menu screen.
 ```
