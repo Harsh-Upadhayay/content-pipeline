@@ -18,8 +18,8 @@ configMapGenerator:
       - config/dnsmasq.conf
 images:
   - name: ghcr.io/harsh-upadhayay/content-pipeline-capture
-    newTag: "sha-9244a27"
+    newTag: "sha-94464df"
   - name: ghcr.io/harsh-upadhayay/content-pipeline-cutter
-    newTag: "sha-9244a27"
+    newTag: "sha-94464df"
   - name: ghcr.io/harsh-upadhayay/content-pipeline-agent
-    newTag: "sha-9244a27"
+    newTag: "sha-94464df"
