@@ -1,0 +1,53 @@
+# The cutter: remux finished broadcasts, make Gemini-sized proxies, and turn the
+# agent's moment lists into finished videos. Every step is idempotent, so a
+# CronJob (not a long-running loop) is the honest shape: each run does whatever
+# is ready and exits.
+#
+# The program is the `cutter` package (cutter/ in this repo), in its own image.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: content-cutter
+  namespace: content-pipeline
+spec:
+  schedule: "*/10 * * * *"
+  # A proxy or compilation encode can outlast 10 minutes; never stack two runs on
+  # the same files.
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0 # the next scheduled run is the retry
+      activeDeadlineSeconds: 14400
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: content-cutter
+        spec:
+          restartPolicy: Never
+          # Same node as the recorder: the RWO recordings volume is attached there.
+          nodeSelector:
+            kubernetes.io/hostname: k3s-worker-3
+          containers:
+            - name: cutter
+              image: ghcr.io/harsh-upadhayay/content-pipeline-cutter
+              env:
+                - name: ROOT
+                  value: /recordings
+                # The game name used in generated titles. One deployment, one game
+                # for now; change it when you switch what you play.
+                - name: GAME
+                  value: GTA 6
+              volumeMounts:
+                - name: recordings
+                  mountPath: /recordings
+              resources:
+                # libx264 will use whatever it gets; the limit keeps a 1080p encode
+                # from starving Immich's ML jobs on the same worker.
+                requests: { cpu: 500m, memory: 512Mi }
+                limits: { cpu: "3", memory: 2Gi }
+          volumes:
+            - name: recordings
+              persistentVolumeClaim:
+                claimName: content-recordings

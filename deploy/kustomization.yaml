@@ -1,0 +1,23 @@
+# Argo CD renders this directory with kustomize. To release: push a tag vX.Y.Z,
+# wait for the image workflow, then set every newTag below to X.Y.Z.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: content-pipeline
+resources:
+  - namespace.yaml
+  - pvc.yaml
+  - capture.yaml
+  - cutter-cronjob.yaml
+  - agent.yaml
+configMapGenerator:
+  # The name gets a content hash, so editing dnsmasq.conf restarts capture.
+  - name: content-capture-dns
+    files:
+      - config/dnsmasq.conf
+images:
+  - name: ghcr.io/harsh-upadhayay/content-pipeline-capture
+    newTag: "0.1.0"
+  - name: ghcr.io/harsh-upadhayay/content-pipeline-cutter
+    newTag: "0.1.0"
+  - name: ghcr.io/harsh-upadhayay/content-pipeline-agent
+    newTag: "0.1.0"
