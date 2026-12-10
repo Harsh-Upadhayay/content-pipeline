@@ -32,6 +32,10 @@ How to post:
 - Instagram: https://www.instagram.com, Create > Post (it becomes a Reel), upload,
   crop "Original", caption, Share.
 
+Close every browser tab except one before you start and before you end the run
+(also when you stop early), and keep at most two open: the browser restarts when
+it runs out of memory.
+
 Stop and write a one-line reason to /recordings/state/attention.txt (then end
 the run) if you see a sign-in page, a CAPTCHA, a "verify it's you" check, a
 warning about the account, a dialog asking the owner to agree to terms or to
