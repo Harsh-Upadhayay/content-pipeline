@@ -1,41 +1,14 @@
-"""Step 3: moments to finished videos (shorts, story episodes, free-roam
-compilations) and the pool of best clips for the weekly long-form."""
+"""Step 3: moments to shorts and the pool of best clips for the weekly long-form,
+and the session's full story and free-roam footage onto the shelf (shelf.py)."""
 from __future__ import annotations
 
 import datetime as dt
 import shutil
 from pathlib import Path
 
-from .config import (D, FREEROAM_MIN_SCORE, GAME, POOL_MIN_SCORE, SHORT_MIN_SCORE,
-                     STORY_MIN_SCORE)
-from .media import cut, log, run, write_json
+from .config import D, GAME, POOL_MIN_SCORE, SHORT_LEAD, SHORT_MIN_SCORE
+from .media import cut, log, write_json
 from .moments import load_moments
-
-
-def compile_video(moments: list[dict], dst: Path) -> bool:
-    """Cut each moment and concatenate. A graphic opener is moved later."""
-    if not moments:
-        return False
-    if moments[0].get("graphic_open"):
-        safe = [m for m in moments if not m.get("graphic_open")]
-        if not safe:
-            return False
-        moments = [safe[0]] + [m for m in moments if m is not safe[0]]
-    work = D["work"] / dst.stem
-    work.mkdir(parents=True, exist_ok=True)
-    listing = []
-    for i, m in enumerate(moments):
-        seg = work / f"{i:03d}.mp4"
-        cut(D["raw"] / f"{m['session']}.mp4", m["start"], m["end"], seg)
-        listing.append(f"file '{seg}'")
-    (work / "list.txt").write_text("\n".join(listing))
-    tmp = work / "out.mp4"
-    run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(work / "list.txt"),
-         "-c", "copy", "-movflags", "+faststart", str(tmp)])
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    shutil.move(tmp, dst)
-    shutil.rmtree(work, ignore_errors=True)
-    return True
 
 
 def sidecar(dst: Path, kind: str, title: str, moments: list[dict]) -> None:
@@ -47,34 +20,33 @@ def sidecar(dst: Path, kind: str, title: str, moments: list[dict]) -> None:
     })
 
 
-def cut_session(s: str, moments: list[dict]) -> None:
+def short_window(m: dict) -> tuple[float, float]:
+    """15-59 s around the moment's peak, so a short opens on the action rather
+    than on the drive up to it."""
+    start, end = m["start"], m["end"]
+    if m.get("peak") is not None and start <= m["peak"] <= end:
+        start = max(start, m["peak"] - SHORT_LEAD)
+    end = min(end, start + 59)
+    if end - start < 15:
+        end = start + 15
+    return start, end
+
+
+def cut_shorts(s: str, moments: list[dict]) -> None:
+    """One strong moment each. Never spoilers, never a graphic opening, never a
+    cutscene on its own (Rockstar removes isolated cinematics)."""
     raw = D["raw"] / f"{s}.mp4"
-    # Shorts: one strong, spoiler-free, non-graphic-opening moment each, 15–59 s.
-    for i, m in enumerate(x for x in moments if x["score"] >= SHORT_MIN_SCORE
-                          and not x.get("spoiler") and not x.get("graphic_open")):
-        end = min(m["end"], m["start"] + 59)
-        if end - m["start"] < 15:
-            end = m["start"] + 15
+    picks = [x for x in moments if x["score"] >= SHORT_MIN_SCORE and not x.get("spoiler")
+             and not x.get("graphic_open") and x.get("type") != "cutscene"]
+    for i, m in enumerate(picks):
         dst = D["ready"] / "shorts" / f"{s}-{i:02d}.mp4"
         if not dst.exists():
             dst.parent.mkdir(parents=True, exist_ok=True)
-            cut(raw, m["start"], end, dst, vertical=True)
+            start, end = short_window(m)
+            # Story scenes keep the whole frame (subtitles, two characters); free
+            # roam fills the screen with the middle of the picture.
+            cut(raw, start, end, dst, vertical="fit" if m.get("mode") == "story" else "crop")
             sidecar(dst, "short", m.get("title", f"{GAME} moment"), [m])
-    # Story episode: the session's story gameplay in order, cutscenes included in
-    # context. The ending/spoiler moments are dropped entirely (Rockstar policy).
-    story = [m for m in moments if m["mode"] == "story" and m["score"] >= STORY_MIN_SCORE
-             and not m.get("spoiler")]
-    if sum(m["end"] - m["start"] for m in story) >= 180:
-        dst = D["ready"] / "story" / f"{s}.mp4"
-        if not dst.exists() and compile_video(story, dst):
-            sidecar(dst, "story", f"{GAME} story playthrough, session {s[:8]}", story)
-    # Free-roam compilation: the session's best free-roam moments.
-    fr = [m for m in moments if m["mode"] == "freeroam" and m["score"] >= FREEROAM_MIN_SCORE]
-    if sum(m["end"] - m["start"] for m in fr) >= 120:
-        dst = D["ready"] / "freeroam" / f"{s}.mp4"
-        if not dst.exists() and compile_video(fr, dst):
-            top = max(fr, key=lambda m: m["score"])
-            sidecar(dst, "freeroam", f"{GAME} free roam: {top.get('title', 'best moments')}", fr)
 
 
 def save_pool(s: str, moments: list[dict]) -> None:
@@ -89,6 +61,8 @@ def save_pool(s: str, moments: list[dict]) -> None:
 
 
 def cut_ready_sessions() -> None:
+    from .shelf import shelve_session  # shelf imports sidecar from here
+    from .timeline import load_segments
     for pj in sorted(D["proxy"].glob("*/parts.json")):
         s = pj.parent.name
         if (D["state"] / f"cut-{s}.done").exists():
@@ -96,10 +70,12 @@ def cut_ready_sessions() -> None:
         moments = load_moments(s)
         if moments is None:
             continue
-        cut_session(s, moments)
+        cut_shorts(s, moments)
         save_pool(s, moments)
+        shelve_session(s, load_segments(s), moments)
         (D["state"] / f"cut-{s}.done").touch()
-        # Everything derived from this session now exists; drop the heavy inputs.
+        # Everything derived from this session now exists (finished clips, and
+        # its story and free roam on the shelf); drop the heavy inputs.
         shutil.rmtree(pj.parent, ignore_errors=True)
         (D["raw"] / f"{s}.mp4").unlink(missing_ok=True)
-        log(f"{s}: cut {len(moments)} moments, raw session deleted")
+        log(f"{s}: cut {len(moments)} moments, shelved its full footage, raw session deleted")

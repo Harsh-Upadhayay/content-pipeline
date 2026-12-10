@@ -35,7 +35,11 @@ def load_moments(s: str) -> list[dict] | None:
                 continue
             if end - start < 3:
                 continue
-            m = dict(m, start=max(0.0, start - PAD), end=end + PAD, session=s,
+            try:
+                peak = ts(m["peak"]) + p["offset"] if m.get("peak") not in (None, "") else None
+            except ValueError:
+                peak = None
+            m = dict(m, start=max(0.0, start - PAD), end=end + PAD, session=s, peak=peak,
                      score=int(m.get("score", 0)),
                      mode=m.get("mode") or data.get("category", "freeroam"))
             out.append(m)

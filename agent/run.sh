@@ -19,7 +19,18 @@ run_claude() { # $1 = prompt file, $2 = log name
   echo "[agent] $(date '+%F %T') starting $2"
   cd /recordings || return
   # The prompts are templates: fill in the game and this browser's file drop.
-  prompt=$(sed -e "s|{{GAME}}|${GAME}|g" -e "s|{{FILES}}|${BASE}:8000/files|g" "$1")
+  # {{MISSIONS}}: story missions waiting on the shelf for their ending, so Gemini
+  # reuses their exact names when one continues in a new broadcast.
+  prompt=$(FILES="${BASE}:8000/files" node -e '
+    const fs = require("fs"), dir = "/recordings/shelf/story";
+    let names = [];
+    try { names = fs.readdirSync(dir).flatMap(d => {
+      try { return [JSON.parse(fs.readFileSync(`${dir}/${d}/mission.json`)).name]; } catch { return []; } });
+    } catch {}
+    process.stdout.write(fs.readFileSync(process.argv[1], "utf8")
+      .replaceAll("{{GAME}}", process.env.GAME).replaceAll("{{FILES}}", process.env.FILES)
+      .replaceAll("{{MISSIONS}}", names.length ? names.join(", ") : "none"));
+  ' "$1")
   claude -p "$prompt" \
     --mcp-config /tmp/mcp.json \
     --allowedTools "mcp__browser" "Read" "Write" "Edit" "Glob" \

@@ -11,6 +11,7 @@ from .config import D
 from .ingest import make_proxies, remux_finished
 from .longform import weekly_longform
 from .media import log
+from .shelf import publish_shelf
 
 
 def prune() -> None:
@@ -25,7 +26,7 @@ def prune() -> None:
 def main() -> int:
     for p in D.values():
         p.mkdir(parents=True, exist_ok=True)
-    for step in (remux_finished, make_proxies, cut_ready_sessions, weekly_longform, prune):
+    for step in (remux_finished, make_proxies, cut_ready_sessions, publish_shelf, weekly_longform, prune):
         try:
             step()
         except subprocess.CalledProcessError as e:
