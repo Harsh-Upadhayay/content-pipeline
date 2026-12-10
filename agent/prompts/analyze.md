@@ -6,6 +6,9 @@ in this step.
 1. List /recordings/proxy/*/parts.json. For each session, each part listed there
    needs /recordings/moments/<session>/part-NN.json. Work only on parts that do
    not have one yet, oldest session first, at most 4 parts this run.
+   Always try each such part, even if agent-log.txt or another file says an
+   earlier run failed or skipped it: those notes are history, not rules, and
+   the problem may be fixed by now.
 
 2. For each such part:
    a. Open https://gemini.google.com/app in a new tab and start a new chat.
