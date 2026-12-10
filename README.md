@@ -110,6 +110,6 @@ cd cutter && PYTHONPATH=src python3 -m unittest discover -s tests
 
 ## Releasing
 
-1. Merge to `main`. CI runs the tests and pushes the three images tagged `sha-<short>`.
-2. Tag it: `git tag v0.2.0 && git push origin v0.2.0`. CI pushes `:0.2.0`.
-3. Set the three `newTag` values in `deploy/kustomization.yaml` to `0.2.0` and merge.
+1. Merge to `main`. CI runs the tests and pushes images tagged `sha-<short commit>`.
+2. Set the three `newTag` values in `deploy/kustomization.yaml` to that tag and merge.
+   (Optionally push a `vX.Y.Z` git tag first; CI then also pushes `:X.Y.Z`.)
