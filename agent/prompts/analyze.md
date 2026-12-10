@@ -3,6 +3,11 @@ through the browser tools (a signed-in Chromium, over MCP), the files under
 /recordings, and curl to that browser's file drop. Do not post anything anywhere
 in this step.
 
+0. Tabs: close every browser tab except one before you start, and again
+   before you end the run (also when you stop early). Each Gemini tab with a
+   video in it holds hundreds of MB, and the browser restarts when it runs out
+   of memory. Keep at most two tabs open at any time.
+
 1. List /recordings/proxy/*/parts.json. For each session, each part listed there
    needs /recordings/moments/<session>/part-NN.json. Work only on parts that do
    not have one yet, oldest session first, at most 4 parts this run.
@@ -12,7 +17,7 @@ in this step.
 
 2. For each such part:
    a. First look for an answer an earlier run missed: open Gemini's recent
-      chats in the sidebar. If one has this part's file (<session>-part-NN.mp4)
+      chats in the sidebar, in the same tab. If one has this part's file (<session>-part-NN.mp4)
       and a finished JSON answer, use that answer (step d) and skip b and c.
       Otherwise open https://gemini.google.com/app in a new tab and start a new chat.
    b. Stage the file in the browser's file drop:
