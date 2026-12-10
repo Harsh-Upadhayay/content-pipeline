@@ -15,13 +15,13 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    # Same base as the cutter image, so tests see the ffmpeg and Python that
+    # production runs (and don't depend on the runner's apt sources).
+    container: alpine:3.24.4
     steps:
+      - run: apk add --no-cache ffmpeg python3 git
       - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.12"
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
-      - run: python -m unittest discover -s tests -v
+      - run: python3 -m unittest discover -s tests -v
         working-directory: cutter
         env:
           PYTHONPATH: src
