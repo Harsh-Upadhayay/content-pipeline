@@ -34,8 +34,10 @@ How to post:
 
 Stop and write a one-line reason to /recordings/state/attention.txt (then end
 the run) if you see a sign-in page, a CAPTCHA, a "verify it's you" check, a
-warning about the account, or an upload error twice in a row. Never type a
-password and never click anything that changes account settings. If a run
+warning about the account, a dialog asking the owner to agree to terms or to
+confirm rights or permissions, or an upload error twice in a row. Never type a
+password, never click Agree, Accept or anything similar on such a dialog, and
+never click anything that changes account settings. If a run
 finishes with no such problem, delete attention.txt if it exists.
 
 After posting, delete each video that has now gone to every platform it is
