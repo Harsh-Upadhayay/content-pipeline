@@ -47,8 +47,12 @@ spec:
               value: social
             - name: ANALYZE_HOURS
               value: "1 4"
+            # Posting is PAUSED until the posting accounts exist and are signed in
+            # in the `social` browser: -1 never matches an hour, so run.sh skips
+            # the post step. Recording, analysis and cutting continue; finished
+            # videos wait in /recordings/ready. Set back to "18" to resume.
             - name: POST_HOUR
-              value: "18"
+              value: "-1"
             - name: HOME
               value: /home/node
           envFrom:
