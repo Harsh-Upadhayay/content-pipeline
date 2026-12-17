@@ -1,0 +1,52 @@
+# YouTube capture: the console streams publicly to the channel below (press
+# Broadcast > YouTube on the PS5), and this watcher turns each stream into a raw
+# session for the cutter. It polls the channel's /live page with yt-dlp every 20 s,
+# writes /recordings/state/live.json while a stream is live (the face-camera
+# recorder keys off it), and once YouTube has processed the VOD downloads it to
+# /recordings/raw/<session>.mp4. Code: cutter/src/cutter/youtube.py.
+#
+# No API key and no inbound traffic: it only reads YouTube's public pages.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: content-youtube
+  namespace: content-pipeline
+  labels:
+    app.kubernetes.io/name: content-youtube
+spec:
+  replicas: 1
+  # One watcher at a time: two would both download the same VOD.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: content-youtube
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: content-youtube
+    spec:
+      # Same node as the cutter: the RWO recordings volume is attached there.
+      nodeSelector:
+        kubernetes.io/hostname: k3s-worker-3
+      containers:
+        - name: watcher
+          image: ghcr.io/harsh-upadhayay/content-pipeline-cutter
+          command: ["python3", "-m", "cutter.youtube"]
+          env:
+            - name: ROOT
+              value: /recordings
+            - name: YT_CHANNEL_URL
+              value: https://www.youtube.com/channel/UCNv5aGoMGArAdJAPcFwsceA
+          volumeMounts:
+            - name: recordings
+              mountPath: /recordings
+          resources:
+            # Mostly idle; a VOD download merges audio and video with ffmpeg
+            # stream copy, which is cheap.
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: "1", memory: 512Mi }
+      volumes:
+        - name: recordings
+          persistentVolumeClaim:
+            claimName: content-recordings
