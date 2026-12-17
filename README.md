@@ -32,6 +32,7 @@ PS5 ──Broadcast (YouTube, public)──▶ YouTube channel
 | Piece | File | What it does |
 |---|---|---|
 | YouTube watcher | `cutter/src/cutter/youtube.py`, `deploy/youtube.yaml` | Polls the channel's `/live` page with yt-dlp, writes `state/live.json` while a stream is live, then downloads the processed VOD (H.264/AAC, up to 1080p) into `raw/`. No API key. |
+| Face camera | `cutter/src/cutter/facecam.py`, `deploy/facecam.yaml` | Records the tablet's RTSP camera stream while `state/live.json` exists, as 5-minute MKV pieces in `facecam/<session>/`. Probes the tablet every 10 min while idle. For the avatar overlay; kept a week for now. |
 | Fake Twitch (legacy) | `capture/`, `deploy/capture.yaml`, `deploy/config/dnsmasq.conf` | dnsmasq answers Twitch ingest names with worker-3's IP; nginx-rtmp records each broadcast. hostPorts 53 and 1935 on `k3s-worker-3` only. |
 | Cutter | `cutter/`, `deploy/cutter-cronjob.yaml` | Remux, 55-min 720p proxies for Gemini, then cuts from Gemini's timeline and moments. Deletes each raw session once cut and shelved. |
 | Agent | `agent/`, `deploy/agent.yaml` | Claude Code on a schedule, driving a browser from the `browsers` app over MCP. |
@@ -72,6 +73,15 @@ Expected peak is about 20 GB; the volume is 50Gi.
    `kubectl logs -n content-pipeline deploy/content-capture -c rtmp` should show a
    publish and `/recordings/incoming` an `.flv`. If the PS5 says it can't connect,
    the plain-RTMP Twitch endpoint this relies on is gone (see below).
+
+6. **Face camera (tablet).** Put the stream URL in SSM, then sync and restart:
+   ```sh
+   aws ssm put-parameter --type SecureString \
+     --name /neovara/homeinfra/content-pipeline/tabcam-url \
+     --value 'rtsps://<user>:<password>@192.168.1.184:8554/live'
+   kubectl annotate externalsecret -n content-pipeline content-facecam-tabcam force-sync=$(date +%s) --overwrite
+   kubectl rollout restart -n content-pipeline deploy/content-facecam
+   ```
 
 ## Daily use
 
