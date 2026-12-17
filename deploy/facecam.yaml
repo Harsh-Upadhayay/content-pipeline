@@ -1,0 +1,77 @@
+# Face camera: records the tablet's camera stream (RTSP, served all the time by
+# the IP Camera app on the Galaxy Tab A at 192.168.1.184) while the channel is
+# live, into /recordings/facecam/<session>/. The YouTube watcher's
+# state/live.json says when. Code: cutter/src/cutter/facecam.py.
+#
+# Only outbound traffic to one LAN address; nothing listens.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: content-facecam
+  namespace: content-pipeline
+  labels:
+    app.kubernetes.io/name: content-facecam
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: content-facecam
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: content-facecam
+    spec:
+      # Same node as the rest: the RWO recordings volume is attached there.
+      nodeSelector:
+        kubernetes.io/hostname: k3s-worker-3
+      # Time for ffmpeg to close the current piece on shutdown.
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: facecam
+          image: ghcr.io/harsh-upadhayay/content-pipeline-cutter
+          command: ["python3", "-m", "cutter.facecam"]
+          env:
+            - name: ROOT
+              value: /recordings
+          envFrom:
+            # TABCAM_URL=rtsps://<user>:<password>@192.168.1.184:8554/live
+            - secretRef:
+                name: content-facecam-tabcam
+                optional: true
+          volumeMounts:
+            - name: recordings
+              mountPath: /recordings
+          resources:
+            # Stream copy only: a few percent of a core.
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+      volumes:
+        - name: recordings
+          persistentVolumeClaim:
+            claimName: content-recordings
+---
+# The stream login, from SSM like the Claude token. One-time:
+#   aws ssm put-parameter --type SecureString \
+#     --name /neovara/homeinfra/content-pipeline/tabcam-url \
+#     --value 'rtsps://<user>:<password>@192.168.1.184:8554/live'
+#   kubectl annotate externalsecret -n content-pipeline content-facecam-tabcam force-sync=$(date +%s) --overwrite
+#   kubectl rollout restart -n content-pipeline deploy/content-facecam
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: content-facecam-tabcam
+  namespace: content-pipeline
+spec:
+  refreshInterval: "0"
+  secretStoreRef:
+    name: aws-parameter-store
+    kind: ClusterSecretStore
+  target:
+    name: content-facecam-tabcam
+    creationPolicy: Owner
+  data:
+    - secretKey: TABCAM_URL
+      remoteRef:
+        key: /neovara/homeinfra/content-pipeline/tabcam-url
