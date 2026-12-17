@@ -4,8 +4,9 @@
 # comes from deploy/config/ as a ConfigMap.
 FROM alpine:3.24.4
 
-RUN apk add --no-cache dnsmasq nginx nginx-mod-rtmp \
- && test -f /usr/lib/nginx/modules/ngx_rtmp_module.so
+RUN apk add --no-cache dnsmasq nginx nginx-mod-rtmp nginx-mod-stream \
+ && test -f /usr/lib/nginx/modules/ngx_rtmp_module.so \
+ && test -f /usr/lib/nginx/modules/ngx_stream_module.so
 COPY nginx.conf /etc/nginx/rtmp.conf
 # Fail the build on a config error rather than in the cluster.
 RUN nginx -t -c /etc/nginx/rtmp.conf
