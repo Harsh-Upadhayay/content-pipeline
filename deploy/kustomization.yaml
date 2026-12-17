@@ -10,6 +10,7 @@ resources:
   - pvc.yaml
   - capture.yaml
   - cutter-cronjob.yaml
+  - youtube.yaml
   - agent.yaml
 configMapGenerator:
   # The name gets a content hash, so editing dnsmasq.conf restarts capture.

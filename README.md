@@ -8,9 +8,11 @@ platform APIs, no third-party posting tools. The game is a setting (`GAME`,
 GTA 6 today), so nothing here is tied to one title.
 
 ```
-PS5 ──Broadcast (RTMP)──▶ content-capture ──▶ /recordings/incoming
-  ▲ DNS: Twitch ingest = worker-3                │
-  └────────── dnsmasq ◀──────────────────────────┘
+PS5 ──Broadcast (YouTube, public)──▶ YouTube channel
+                                         │ yt-dlp: /live polled every 20 s,
+                                         │ VOD downloaded once processed
+                                         ▼
+        content-youtube (watcher) ──▶ /recordings/raw/<session>.mp4
                                                  ▼
         content-cutter (CronJob, every 10 min): raw MP4 → 720p proxies
                                                  ▼
@@ -29,7 +31,8 @@ PS5 ──Broadcast (RTMP)──▶ content-capture ──▶ /recordings/incomi
 
 | Piece | File | What it does |
 |---|---|---|
-| Fake Twitch | `capture/`, `deploy/capture.yaml`, `deploy/config/dnsmasq.conf` | dnsmasq answers Twitch ingest names with worker-3's IP; nginx-rtmp records each broadcast. hostPorts 53 and 1935 on `k3s-worker-3` only. |
+| YouTube watcher | `cutter/src/cutter/youtube.py`, `deploy/youtube.yaml` | Polls the channel's `/live` page with yt-dlp, writes `state/live.json` while a stream is live, then downloads the processed VOD (H.264/AAC, up to 1080p) into `raw/`. No API key. |
+| Fake Twitch (legacy) | `capture/`, `deploy/capture.yaml`, `deploy/config/dnsmasq.conf` | dnsmasq answers Twitch ingest names with worker-3's IP; nginx-rtmp records each broadcast. hostPorts 53 and 1935 on `k3s-worker-3` only. |
 | Cutter | `cutter/`, `deploy/cutter-cronjob.yaml` | Remux, 55-min 720p proxies for Gemini, then cuts from Gemini's timeline and moments. Deletes each raw session once cut and shelved. |
 | Agent | `agent/`, `deploy/agent.yaml` | Claude Code on a schedule, driving a browser from the `browsers` app over MCP. |
 
@@ -72,7 +75,7 @@ Expected peak is about 20 GB; the volume is 50Gi.
 
 ## Daily use
 
-Press Broadcast (Twitch) when you start playing, stop it when you're done. Mix
+Press Broadcast (YouTube) when you start playing, stop it when you're done. Mix
 story and free roam freely. Gemini maps every broadcast into story (by mission,
 with passed and failed), free roam and dead time (menus, loading, the map):
 
@@ -90,8 +93,14 @@ a site wants a sign-in, a CAPTCHA or a verification, then waits. Fix it in the
 
 ## Known risks
 
-- **Broadcast capture is fragile.** It depends on a Twitch ingest host that still
-  accepts unencrypted RTMP. A Twitch or PS5 change can end it with no fix on our side.
+- **YouTube capture depends on yt-dlp.** YouTube changes sometimes break yt-dlp
+  for a few days; bump `YTDLP_VERSION` in `cutter/Dockerfile`. A VOD that never
+  becomes downloadable within 3 days is noted in `attention.txt` and skipped.
+  Streams are public, and Content ID can mute or block parts of a stream that
+  play licensed music.
+- **The old RTMP capture (fake Twitch) is still deployed** because the PS5's DNS
+  points at it. Before removing `capture.yaml`, set the PS5's DNS back to
+  automatic, or PSN stops resolving.
 - **If worker-3 is down, the PS5 has no DNS**, so PSN and online play fail until
   it's back (or the PS5's DNS is set back to automatic).
 - **Browser posting can be flagged.** Instagram's and TikTok's terms restrict
