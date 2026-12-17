@@ -119,7 +119,7 @@ class Loop:
 
 def main() -> int:
     if not URL:
-        # Not an error loop: the Secret is created once, by hand, from SSM.
+        # Not an error loop: the tabcam-url Secret is created once, by hand.
         log("TABCAM_URL is not set; idle until the tabcam Secret exists and the pod restarts")
         while True:
             time.sleep(3600)
