@@ -74,12 +74,10 @@ Expected peak is about 20 GB; the volume is 50Gi.
    publish and `/recordings/incoming` an `.flv`. If the PS5 says it can't connect,
    the plain-RTMP Twitch endpoint this relies on is gone (see below).
 
-6. **Face camera (tablet).** Put the stream URL in SSM, then sync and restart:
+6. **Face camera (tablet).** Put the stream URL in a Secret by hand, then restart:
    ```sh
-   aws ssm put-parameter --type SecureString \
-     --name /neovara/homeinfra/content-pipeline/tabcam-url \
-     --value 'rtsps://<user>:<password>@192.168.1.184:8554/live'
-   kubectl annotate externalsecret -n content-pipeline content-facecam-tabcam force-sync=$(date +%s) --overwrite
+   kubectl create secret generic tabcam-url -n content-pipeline \
+     --from-literal=TABCAM_URL='rtsps://<user>:<password>@192.168.1.184:8554/live'
    kubectl rollout restart -n content-pipeline deploy/content-facecam
    ```
 
