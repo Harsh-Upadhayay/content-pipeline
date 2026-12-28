@@ -45,8 +45,12 @@ spec:
               value: GTA 6
             - name: BROWSER
               value: social
+            # Nightly analysis is PAUSED while the scene descriptions of every
+            # stream are written: it uses the same browser and Gemini quota, and
+            # once a session has moments the cutter deletes its raw video, which is
+            # still needed to join clips across streams. Set back to "1 4" to resume.
             - name: ANALYZE_HOURS
-              value: "1 4"
+              value: "-1"
             # Posting is PAUSED until the posting accounts exist and are signed in
             # in the `social` browser: -1 never matches an hour, so run.sh skips
             # the post step. Recording, analysis and cutting continue; finished
