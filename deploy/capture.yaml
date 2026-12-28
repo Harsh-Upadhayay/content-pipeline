@@ -83,6 +83,13 @@ spec:
               hostPort: 1935
               hostIP: 192.168.1.24
               protocol: TCP
+            # TLS passthrough to Twitch for the names our DNS answers (see
+            # capture/nginx.conf); keeps the PS5's HTTPS server list working.
+            - name: tls
+              containerPort: 443
+              hostPort: 443
+              hostIP: 192.168.1.24
+              protocol: TCP
             - name: health
               containerPort: 8080
           livenessProbe:
